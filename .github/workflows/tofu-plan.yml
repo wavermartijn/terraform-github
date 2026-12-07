@@ -1,7 +1,10 @@
-name: OpenTofu Plan
+name: OpenTofu Plan and Apply
 
 on:
   pull_request:
+    branches:
+      - main
+  push:
     branches:
       - main
 
@@ -9,8 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: tofu-plan-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: tofu-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
@@ -37,3 +40,45 @@ jobs:
 
       - name: Plan changes
         run: tofu plan -input=false -lock=false -no-color
+
+  apply:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_github_token: ${{ secrets.TF_GITHUB_TOKEN }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.12.1
+
+      - name: Initialize OpenTofu
+        run: tofu init -input=false
+
+      - name: Validate configuration
+        run: tofu validate -no-color
+
+      - name: Plan changes
+        run: tofu plan -input=false -no-color -out=tfplan
+
+      - name: Apply changes
+        id: apply
+        run: tofu apply -input=false -no-color tfplan
+
+      - name: Persist updated state
+        if: ${{ !cancelled() && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure') }}
+        run: |
+          git add terraform.tfstate
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update OpenTofu state after apply"
+            git push origin HEAD:main
+          fi
