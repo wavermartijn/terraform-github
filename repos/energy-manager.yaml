@@ -1,0 +1,23 @@
+description: "Energy forecasts and battery charge/discharge planning with a Java backend and dashboard"
+visibility: private
+default_branch: main
+has_issues: true
+has_projects: false
+has_wiki: false
+has_downloads: true
+has_discussions: false
+allow_merge_commit: true
+allow_squash_merge: true
+allow_rebase_merge: true
+allow_auto_merge: false
+delete_branch_on_merge: true
+is_template: false
+archived: false
+vulnerability_alerts: true
+require_pull_request: false
+require_pull_request_reviews: false
+topics:
+  - energy-management
+  - java
+  - spring-boot
+  - docker
